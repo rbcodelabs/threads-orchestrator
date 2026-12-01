@@ -154,7 +154,7 @@ describe('Option B: slimmed triage/targeted orchestrator prompts & docs', () => 
     expect(prompt).toMatch(/delegate repository work|manager, never worker/i);
     expect(prompt).toContain('keep at most one pending item per thread: a decision or a staged reply, never both');
     expect(prompt).toContain('never stage a bare go-ahead to merge, deploy, release, delete data, spend money');
-    expect(prompt).toContain('never report "nothing needs action" while any thread is waiting or has a staged reply');
+    expect(prompt).toContain('never report "nothing needs action" about a new or unverified item that is waiting or has a staged reply');
   });
 
   it('project heartbeat prompt preserves notify_portfolio guidance', () => {
