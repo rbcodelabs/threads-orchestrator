@@ -287,6 +287,41 @@ it with an elevated `threads_get`. If nothing is pending, use
 reply or post one decision. Show Rick the item only once it is confirmed
 one-click. The Portfolio still never stages or posts for Project threads itself.
 
+The unchanged-`updatedAt` skip applies only to `concluded` and `no-action`
+threads and to threads recorded as `awaiting-user`. It must never hide a
+stalled thread (see below).
+
+## Stall detection
+
+"Waiting" has two meanings; never treat them alike:
+
+- **Waiting on Rick:** a decision, question, or proposed reply is pending and
+  visible on the board. Healthy; stay quiet.
+- **Waiting on something external:** the worker said it is waiting on a
+  background job (tq, CI, build) and went idle. Nothing wakes an idle thread
+  when the job finishes, so this is a stall unless a wake-up is registered.
+
+On every heartbeat, flag a thread as **stalled** when all hold: it is idle (not
+`working`/`isRunning`), its disposition is `advance`, it has no pending reply
+or decision, and its `updatedAt` has not changed for longer than the stall
+threshold (default 30 minutes). Do this check even when `updatedAt` equals the
+notes cursor. Before recording "waiting on X" as healthy, ask what would wake
+the thread; if nothing would, it is stalled.
+
+A thread is **done** only when its disposition is `concluded`, or it has an
+open PR with gates green. An idle `advance` thread that is neither is stalled.
+
+Handle a stalled thread by checking the awaited job yourself (for example
+`tq` status or CI), then sending the worker a short message with the result and
+the next step, or staging a proposed reply if the action is Rick's call. Record
+the nudge and the `updatedAt` it produced in manager notes so the next
+heartbeat does not nudge twice for the same stall.
+
+When directing workers that background a job, tell them to record what they are
+waiting on and either stay running (for example blocking on the job) or
+register a wake-up. Ending a turn with "I'll wait in the background" and no
+wake-up is a stall.
+
 ## Nested goal contracts
 
 Keep two levels of direction distinct:
@@ -582,6 +617,11 @@ summary.
 
 For each new or changed item that needs Rick, one line: what is asked and, if
 staged, "reply staged, ready to approve", or "genuine fork, decision posted".
+
+List stalled threads (see Stall detection) as their own line, separate from
+items waiting on Rick: 'Stalled: <thread links>, nudged' or 'Stalled: <thread
+links>, needs Rick'. A stall you nudged this pass counts as new for that pass
+only. Stalled lines count toward the 5-item budget.
 
 Length budget: Heartbeat report: at most 8 lines, one line per item, at most 5
 items, then 'plus N more'. Event ping report: at most 3 lines. No tables, no
